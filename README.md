@@ -152,6 +152,8 @@ flowchart LR
 
 </details>
 
+Cada requisito se desglosa en requisitos verificables (RF-01.1, RF-01.2…) con su criterio de aceptación, su evidencia en el código y la prueba que lo comprueba, en [TECNICO.md, sección 15.5](TECNICO.md#155-catálogo-de-requisitos-funcionales). Las proformas de MRM, agregadas después de la Solemne I, se registran como RF-02.2. La prioridad de esta tabla (Debe, Debería, Podría) define el alcance de cada incremento; la de TECNICO.md (P1 a P3) indica qué tan crítico es cada requisito detallado para la integridad, el acceso y la continuidad.
+
 ## Instalar como app
 
 La plataforma es una **app web progresiva (PWA)**: incluye un manifiesto (`public_html/manifest.webmanifest`) e íconos, así que el navegador permite instalarla.
@@ -165,6 +167,9 @@ La plataforma es una **app web progresiva (PWA)**: incluye un manifiesto (`publi
 Se abre en su propia ventana, con el ícono de OX3 y sin la barra del navegador. No usa JavaScript propio ni service worker, por lo que mantiene intacta la CSP estricta (la única excepción es el script de Cloudflare Turnstile en la pantalla de ingreso, si se activa), y requiere conexión porque los datos viven en el servidor. Cubre la exclusión de una aplicación móvil nativa (Tabla 2.3) sin desarrollar una aparte.
 
 ## Instalación
+
+> [!TIP]
+> La guía completa para el hosting (permisos, correo, cron, respaldos, restauración, actualización y solución de problemas) está en [INSTALACION.md](INSTALACION.md).
 
 **Requisitos:** PHP 8.1 o superior (recomendado 8.3) con `pdo_sqlite`, `sqlite3`, `fileinfo`, `zip`, `sodium` y `dom`.
 
@@ -194,6 +199,7 @@ tests/         Pruebas automatizadas y su último informe
 .github/       Integración continua (GitHub Actions)
 TECNICO.md     Documentación técnica
 OWASP.md       Revisión de seguridad OWASP Top 10:2025
+INSTALACION.md Instalación, respaldos, restauración y solución de problemas
 ```
 
 > [!WARNING]

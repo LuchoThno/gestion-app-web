@@ -150,7 +150,7 @@ Es el riesgo central de una plataforma **multiempresa**: que un usuario de una e
 **Controles implementados**
 
 - **Bitácora por empresa** de las acciones relevantes: ingresos, cierres de sesión, cambios de usuarios y permisos, cargas y eliminaciones, aprobaciones y rechazos, cambios de contraseña y del segundo factor. Incluye usuario, fecha UTC e IP, y se puede exportar a CSV.
-- **Verificación periódica** de la integridad (`cron.php`).
+- **Verificación diaria** de la integridad (`dailyTasks()`, también por `cron.php`), con **alerta a los administradores** si la bitácora aparece alterada.
 - **Alertas al usuario:** aviso al dueño de la cuenta al bloquearse por intentos, al usar un código de recuperación y al cambiar su contraseña.
 - **Errores técnicos** registrados en el log del servidor con `error_log()`.
 
@@ -181,7 +181,7 @@ Ninguna observación impide el uso de la plataforma; se proponen como mejoras pr
 | O-03 | A06 | Un administrador puede aprobar una rendición que él mismo creó, porque solo se exige el rol. | Impedir la autoaprobación cuando haya más de un administrador o, si hay uno solo, marcarla como "autoaprobada" en la bitácora y en el dashboard. | Media |
 | O-04 | A07 | No se comprueba si la contraseña elegida aparece en filtraciones conocidas. | Rechazar contraseñas de una lista local de contraseñas comunes (sin enviar datos a terceros). | Baja |
 | O-05 | A07 | El bloqueo por IP puede afectar a todos los usuarios de una oficina que salen a internet por la misma IP. | Mantener el bloqueo por cuenta y, para la IP, usar un umbral más alto o activar Turnstile. | Baja |
-| O-06 | A09 | Los intentos de ingreso fallidos solo se registran al quinto, y los accesos denegados por rol o por empresa no se registran. No hay alerta al administrador. | Registrar los intentos denegados y avisar al administrador ante patrones anómalos (por ejemplo, varios bloqueos en una hora). | Media |
+| O-06 | A09 | Los intentos de ingreso fallidos solo se registran al quinto, y los accesos denegados por rol o por empresa no se registran. La única alerta automática al administrador es la de bitácora alterada. | Registrar los intentos denegados y avisar al administrador ante patrones anómalos (por ejemplo, varios bloqueos en una hora). | Media |
 | O-07 | General | La bitácora, su ancla y la clave HMAC están en el mismo servidor: quien controle el servidor podría reescribir la cadena completa. | Enviar periódicamente el último eslabón a un lugar externo (por ejemplo, por correo al administrador), como advierte `TECNICO.md` (la bitácora detecta inconsistencias, pero no sustituye un registro externo independiente). | Baja |
 
 ## Cómo repetir esta revisión
