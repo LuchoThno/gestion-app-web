@@ -15,7 +15,8 @@ Proyecto de título · Ingeniería en Computación e Informática · Universidad
 ![SQLite](https://img.shields.io/badge/SQLite-por%20empresa-003B57?logo=sqlite&logoColor=white)
 ![Sin dependencias](https://img.shields.io/badge/dependencias-0-2ea44f)
 ![PWA](https://img.shields.io/badge/PWA-instalable-5A0FC8?logo=pwa&logoColor=white)
-![OWASP](https://img.shields.io/badge/OWASP-Top%2010-000000?logo=owasp&logoColor=white)
+[![Pruebas](https://github.com/LuchoThno/gestion-app-web/actions/workflows/pruebas.yml/badge.svg)](https://github.com/LuchoThno/gestion-app-web/actions/workflows/pruebas.yml)
+[![OWASP](https://img.shields.io/badge/OWASP-Top%2010%3A2025-000000?logo=owasp&logoColor=white)](OWASP.md)
 ![Estado](https://img.shields.io/badge/estado-MVP%20en%20producción-0f2a45)
 [![Licencia](https://img.shields.io/badge/licencia-All%20rights%20reserved-b31b1b)](LICENSE)
 
@@ -45,6 +46,7 @@ Plataforma web con la que dos pequeñas empresas de servicios que comparten gere
 - [Instalación](#instalación)
 - [Demostración](#demostración)
 - [Procesos de prueba](#procesos-de-prueba)
+- [Pruebas automatizadas](#pruebas-automatizadas)
 - [Contexto académico](#contexto-académico)
 - [Derechos de autor y uso](#derechos-de-autor-y-uso)
 
@@ -188,7 +190,10 @@ Para ver la plataforma con datos sin instalar nada, usar la [demostración](#dem
 public_html/   Raíz web: index.php, manifiesto PWA, estilos, logos e íconos
 private/       Código de la aplicación, configuración y datos (fuera de la raíz web)
 demo/          Demostración local con datos ficticios
+tests/         Pruebas automatizadas y su último informe
+.github/       Integración continua (GitHub Actions)
 TECNICO.md     Documentación técnica
+OWASP.md       Revisión de seguridad OWASP Top 10:2025
 ```
 
 > [!WARNING]
@@ -260,14 +265,38 @@ Pruebas manuales sobre la demostración. Cada una indica el rol con que se hace 
 | P-17 | Cursos (RF-15, RF-16) | Editor (OX3) | Abrir un curso, cambiar participantes y ver su evaluación; cotizar desde el curso. | Recalcula costo, margen y veredicto; crea la cotización vinculada. |
 | P-18 | Proformas | Editor (MRM) | Abrir la proforma en USD e imprimirla. | Hoja en inglés con anticipo y datos bancarios. |
 
-**Verificación automática rápida** (con la demo levantada y la sesión iniciada como administrador): cada pestaña de OX3 (20) y de MRM (12) responde 200 sin mensajes de error. Fue la verificación hecha al incorporar la demostración.
+## Pruebas automatizadas
+
+Además de las pruebas manuales, `tests/funcionales.php` ejecuta **28 pruebas automatizadas** de funcionalidad y seguridad sobre la demostración. Comprueban el efecto real en las bases de datos, no solo lo que muestra la pantalla.
+
+```sh
+./tests/ejecutar.sh             # revisa la sintaxis, reinicia la demo, ejecuta las pruebas y escribe tests/resultados.md
+PORT=8099 ./tests/ejecutar.sh   # usa otro puerto
+```
+
+| Grupo | Pruebas | Qué comprueban |
+| --- | --- | --- |
+| Ingreso y sesión | PA-01 a PA-05 | Cabeceras de seguridad, cookie de sesión, ingreso correcto e incorrecto, descargas sin sesión. |
+| Formularios | PA-06, PA-07 | Rechazo sin token CSRF y de formularios abiertos en otra empresa. |
+| Separación entre empresas | PA-08 a PA-12 | Un usuario de MRM no accede a OX3 por selector, URL ni número de documento (IDOR). |
+| Roles | PA-13 a PA-15 | Lo que no pueden hacer el lector y el editor. |
+| Rendiciones y contabilidad | PA-16 a PA-19 | Rechazo con motivo, aprobación con bitácora, reparto 50/50 y validación del IVA. |
+| Documentos | PA-20, PA-21 | Archivo disfrazado rechazado y PDF válido cargado y descargado. |
+| Recorrido y configuración | PA-22, PA-23 | Todas las pestañas de ambas empresas sin errores; configuración, claves y bases no accesibles por la web. |
+| Bitácora y respaldos | PA-24 a PA-26 | Bitácora íntegra, alteración detectada, respaldo cifrado verificado. |
+| Inyección y bloqueo | PA-27, PA-28 | Texto con HTML/JS escapado; bloqueo tras 5 intentos fallidos. |
+
+Se ejecutan en cada cambio con **GitHub Actions** en PHP 8.1 y 8.3 (`.github/workflows/pruebas.yml`), que guarda el informe como artefacto. El último informe está en [tests/resultados.md](tests/resultados.md) y la revisión de seguridad que se apoya en ellas, en [OWASP.md](OWASP.md).
+
+> [!CAUTION]
+> Las pruebas crean y modifican datos, y la última bloquea el ingreso desde la IP local por 15 minutos. Solo se ejecutan contra la demostración en `127.0.0.1`.
 
 ## Contexto académico
 
 | | |
 | --- | --- |
 | **Metodología** | Design Science Research (Peffers et al., 2007) con sprints de Scrum. |
-| **Evaluación** | Pruebas funcionales y de migración, revisión OWASP Top 10, indicadores de calidad de datos y cuestionario SUS. |
+| **Evaluación** | Pruebas funcionales ([automatizadas](#pruebas-automatizadas)) y de migración, [revisión OWASP Top 10](OWASP.md), indicadores de calidad de datos y cuestionario SUS. |
 | **Hitos** | Solemne I · 20-11-2026 → Entrega II, plataforma en producción y este repositorio · 23-12-2026 → Entrega final · 13-01-2027. |
 
 ## Derechos de autor y uso
