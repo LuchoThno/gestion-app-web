@@ -24,7 +24,13 @@ unset($_SESSION['ai_result']);
     <?php endif?>
   <?php elseif(isset($aiState['result'])): $result=$aiState['result'];?>
     <?php if(isset($result['answer'])&&empty($result['proposal'])):?><section class="card ai-answer"><h2>Respuesta</h2><?php if(($aiState['question']??'')!==''):?><p class="hint">Pregunta: <?=e($aiState['question'])?></p><?php endif?><p><?=nl2br(e($result['answer']))?></p>
-      <?php if(!empty($result['sources'])):?><h3>Fuentes consultadas</h3><ul><?php foreach($result['sources'] as $source):?><li><strong><?=e($source['citation']??'')?> <?=e($source['title']??'')?></strong> <span class="muted"><?=e($source['kind']??'')?></span></li><?php endforeach?></ul><?php endif?>
+      <?php if(!empty($result['sources'])):
+        // Fuentes que la respuesta cita; si no cita ninguna, se listan como revisadas (no la respaldan).
+        $cited=array_values(array_filter($result['sources'],fn($source)=>$source['cited']??true));
+        $shown=$cited?:$result['sources'];?>
+        <h3><?=$cited?'Fuentes citadas':'Fuentes revisadas'?></h3>
+        <?php if(!$cited):?><p class="hint">La respuesta no se apoya en ninguna de estas fuentes; son los registros más cercanos que se revisaron.</p><?php endif?>
+        <ul><?php foreach($shown as $source):?><li><strong><?=e($source['citation']??'')?> <?=e($source['title']??'')?></strong> <span class="muted"><?=e($source['kind']??'')?></span></li><?php endforeach?></ul><?php endif?>
     </section><?php endif?>
     <?php if(isset($result['table'])&&is_array($result['table'])): $table=$result['table'];?>
       <section class="card"><h2><?=e($table['title']??'Resultados')?></h2>

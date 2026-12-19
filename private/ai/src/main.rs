@@ -49,6 +49,8 @@ struct Source {
     title: String,
     kind: String,
     score: f32,
+    /// La respuesta cita esta fuente. Las no citadas se muestran como «revisadas».
+    cited: bool,
 }
 
 #[derive(Serialize)]
@@ -1671,6 +1673,7 @@ fn budget_proposal(database: &Connection, matches: &[Match], question: &str) -> 
                 title: format!("Presupuesto {number} · {name}"),
                 kind: "presupuesto base".to_owned(),
                 score: item.score,
+                cited: true,
             }]),
             None,
             Some(proposal),
@@ -1712,21 +1715,15 @@ fn sanitize_citations(answer: &str, source_count: usize) -> String {
     output
 }
 
-fn ensure_citations(answer: &str, sources: &[Source]) -> String {
+/// Quita citas inválidas y marca qué fuentes cita la respuesta. No agrega citas al texto: si el
+/// modelo no citó nada (por ejemplo, porque el contexto no tenía la respuesta), la vista muestra
+/// las fuentes como revisadas y no como respaldo de la respuesta.
+fn ensure_citations(answer: &str, sources: &mut [Source]) -> String {
     let answer = sanitize_citations(answer, sources.len());
-    if sources.is_empty()
-        || sources
-            .iter()
-            .any(|source| answer.contains(&source.citation))
-    {
-        return answer;
+    for source in sources.iter_mut() {
+        source.cited = answer.contains(&source.citation);
     }
-    let citations = sources
-        .iter()
-        .map(|source| source.citation.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!("{answer}\n\nFuentes consultadas: {citations}.")
+    answer.trim().to_owned()
 }
 
 fn answer_question(request: &Request, client: &Client) -> Result<Response> {
@@ -1775,6 +1772,7 @@ fn answer_question(request: &Request, client: &Client) -> Result<Response> {
             title: item.title.clone(),
             kind: item.kind.clone(),
             score: item.score,
+            cited: false,
         });
     }
     let prompt = format!(
@@ -1805,7 +1803,7 @@ fn answer_question(request: &Request, client: &Client) -> Result<Response> {
         .as_str()
         .filter(|answer| !answer.trim().is_empty())
         .ok_or_else(|| anyhow!("Ollama devolvió una respuesta vacía"))?;
-    let answer = ensure_citations(raw_answer, &sources);
+    let answer = ensure_citations(raw_answer, &mut sources);
     Ok(Response::success(Some(answer), Some(sources), None, None))
 }
 
@@ -2073,20 +2071,35 @@ mod tests {
     }
 
     #[test]
-    fn uncited_answers_fall_back_to_rendered_sources_only() {
-        let sources = vec![Source {
-            citation: "[S1]".to_owned(),
+    fn citations_mark_only_the_sources_the_answer_uses() {
+        let source = |number: usize| Source {
+            citation: format!("[S{number}]"),
             title: "Documento".to_owned(),
             kind: "documento".to_owned(),
             score: 0.0,
-        }];
+            cited: false,
+        };
+        let mut sources = vec![source(1), source(2)];
         assert_eq!(
-            ensure_citations("Respuesta sin citas.", &sources),
-            "Respuesta sin citas.\n\nFuentes consultadas: [S1]."
+            ensure_citations("Dato del gasto [S2].", &mut sources),
+            "Dato del gasto [S2]."
         );
+        assert!(!sources[0].cited && sources[1].cited);
+
+        // Sin citas: no se agrega «Fuentes consultadas» al texto ni se marca ninguna fuente.
+        let mut sources = vec![source(1), source(2)];
         assert_eq!(
-            ensure_citations("Respuesta [S2].", &sources),
-            "Respuesta .\n\nFuentes consultadas: [S1]."
+            ensure_citations("No aparece información sobre eso.", &mut sources),
+            "No aparece información sobre eso."
         );
+        assert!(sources.iter().all(|source| !source.cited));
+
+        // Citas a fuentes inexistentes se eliminan y no cuentan.
+        let mut sources = vec![source(1)];
+        assert_eq!(
+            ensure_citations("Respuesta [S7].", &mut sources),
+            "Respuesta ."
+        );
+        assert!(!sources[0].cited);
     }
 }
