@@ -882,7 +882,6 @@ details.cfg-more .oc-firmas,details.cfg-more .oc-conds,details.cfg-more .oc-grid
 .cc-nc ul{margin:6px 0 0;padding-left:20px}
 .cc-nc li+li{margin-top:4px}
 .cc-nc a{font-weight:600}
-
 /* Asistente de IA local */
 .ai-query,.ai-answer{max-width:900px;margin-bottom:20px}
 .ai-query textarea{width:100%;min-height:110px;resize:vertical;font:inherit}

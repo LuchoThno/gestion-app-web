@@ -8,15 +8,17 @@
 
 **Caso: OX3 Capacitaciones y Magallanes ROV Marine**
 
-Proyecto de título · Ingeniería en Computación e Informática · Universidad Gabriela Mistral
+Proyecto de título · Ingeniería en Computación e Informática · Universidad Gabriela Mistral (Chile)
 <br>Luis Elías Vargas Vergara
 
 ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-por%20empresa-003B57?logo=sqlite&logoColor=white)
 ![IA local](https://img.shields.io/badge/IA-Ollama%20local-2ea44f)
 ![PWA](https://img.shields.io/badge/PWA-instalable-5A0FC8?logo=pwa&logoColor=white)
-![OWASP](https://img.shields.io/badge/OWASP-Top%2010-000000?logo=owasp&logoColor=white)
+[![Pruebas](https://github.com/LuchoThno/gestion-app-web/actions/workflows/pruebas.yml/badge.svg)](https://github.com/LuchoThno/gestion-app-web/actions/workflows/pruebas.yml)
+[![OWASP](https://img.shields.io/badge/OWASP-Top%2010%3A2025-000000?logo=owasp&logoColor=white)](OWASP.md)
 ![Estado](https://img.shields.io/badge/estado-MVP%20en%20producción-0f2a45)
+[![Licencia](https://img.shields.io/badge/licencia-All%20rights%20reserved-b31b1b)](LICENSE)
 
 </div>
 
@@ -44,7 +46,9 @@ Plataforma web con la que dos pequeñas empresas de servicios que comparten gere
 - [Instalación](#instalación)
 - [Demostración](#demostración)
 - [Procesos de prueba](#procesos-de-prueba)
+- [Pruebas automatizadas](#pruebas-automatizadas)
 - [Contexto académico](#contexto-académico)
+- [Derechos de autor y uso](#derechos-de-autor-y-uso)
 
 ## Problema
 
@@ -149,6 +153,8 @@ flowchart LR
 
 </details>
 
+Cada requisito se desglosa en requisitos verificables (RF-01.1, RF-01.2…) con su criterio de aceptación, su evidencia en el código y la prueba que lo comprueba, en [TECNICO.md, sección 15.5](TECNICO.md#155-catálogo-de-requisitos-funcionales). Las proformas de MRM, agregadas después de la Solemne I, se registran como RF-02.2. La prioridad de esta tabla (Debe, Debería, Podría) define el alcance de cada incremento; la de TECNICO.md (P1 a P3) indica qué tan crítico es cada requisito detallado para la integridad, el acceso y la continuidad.
+
 ## Instalar como app
 
 La plataforma es una **app web progresiva (PWA)**: incluye un manifiesto (`public_html/manifest.webmanifest`) e íconos, así que el navegador permite instalarla.
@@ -162,6 +168,9 @@ La plataforma es una **app web progresiva (PWA)**: incluye un manifiesto (`publi
 Se abre en su propia ventana, con el ícono de OX3 y sin la barra del navegador. No usa JavaScript propio ni service worker, por lo que mantiene intacta la CSP estricta (la única excepción es el script de Cloudflare Turnstile en la pantalla de ingreso, si se activa), y requiere conexión porque los datos viven en el servidor. Cubre la exclusión de una aplicación móvil nativa (Tabla 2.3) sin desarrollar una aparte.
 
 ## Instalación
+
+> [!TIP]
+> La guía completa para el hosting (permisos, correo, cron, respaldos, restauración, actualización y solución de problemas) está en [INSTALACION.md](INSTALACION.md).
 
 **Requisitos:** PHP 8.1 o superior (recomendado 8.3) con `pdo_sqlite`, `sqlite3`, `fileinfo`, `zip`, `sodium` y `dom`.
 
@@ -197,7 +206,11 @@ Mantén el servicio de Ollama activo y usa una URL de `localhost` (por defecto `
 public_html/   Raíz web: index.php, manifiesto PWA, estilos, logos e íconos
 private/       Código de la aplicación, configuración y datos (fuera de la raíz web)
 demo/          Demostración local con datos ficticios
+tests/         Pruebas automatizadas y su último informe
+.github/       Integración continua (GitHub Actions)
 TECNICO.md     Documentación técnica
+OWASP.md       Revisión de seguridad OWASP Top 10:2025
+INSTALACION.md Instalación, respaldos, restauración y solución de problemas
 ```
 
 > [!WARNING]
@@ -269,12 +282,44 @@ Pruebas manuales sobre la demostración. Cada una indica el rol con que se hace 
 | P-17 | Cursos (RF-15, RF-16) | Editor (OX3) | Abrir un curso, cambiar participantes y ver su evaluación; cotizar desde el curso. | Recalcula costo, margen y veredicto; crea la cotización vinculada. |
 | P-18 | Proformas | Editor (MRM) | Abrir la proforma en USD e imprimirla. | Hoja en inglés con anticipo y datos bancarios. |
 
-**Verificación automática rápida** (con la demo levantada y la sesión iniciada como administrador): cada pestaña de OX3 (20) y de MRM (12) responde 200 sin mensajes de error. Fue la verificación hecha al incorporar la demostración.
+## Pruebas automatizadas
+
+Además de las pruebas manuales, `tests/funcionales.php` ejecuta **28 pruebas automatizadas** de funcionalidad y seguridad sobre la demostración. Comprueban el efecto real en las bases de datos, no solo lo que muestra la pantalla.
+
+```sh
+./tests/ejecutar.sh             # revisa la sintaxis, reinicia la demo, ejecuta las pruebas y escribe tests/resultados.md
+PORT=8099 ./tests/ejecutar.sh   # usa otro puerto
+```
+
+| Grupo | Pruebas | Qué comprueban |
+| --- | --- | --- |
+| Ingreso y sesión | PA-01 a PA-05 | Cabeceras de seguridad, cookie de sesión, ingreso correcto e incorrecto, descargas sin sesión. |
+| Formularios | PA-06, PA-07 | Rechazo sin token CSRF y de formularios abiertos en otra empresa. |
+| Separación entre empresas | PA-08 a PA-12 | Un usuario de MRM no accede a OX3 por selector, URL ni número de documento (IDOR). |
+| Roles | PA-13 a PA-15 | Lo que no pueden hacer el lector y el editor. |
+| Rendiciones y contabilidad | PA-16 a PA-19 | Rechazo con motivo, aprobación con bitácora, reparto 50/50 y validación del IVA. |
+| Documentos | PA-20, PA-21 | Archivo disfrazado rechazado y PDF válido cargado y descargado. |
+| Recorrido y configuración | PA-22, PA-23 | Todas las pestañas de ambas empresas sin errores; configuración, claves y bases no accesibles por la web. |
+| Bitácora y respaldos | PA-24 a PA-26 | Bitácora íntegra, alteración detectada, respaldo cifrado verificado. |
+| Inyección y bloqueo | PA-27, PA-28 | Texto con HTML/JS escapado; bloqueo tras 5 intentos fallidos. |
+
+Se ejecutan en cada cambio con **GitHub Actions** en PHP 8.1 y 8.3 (`.github/workflows/pruebas.yml`), que guarda el informe como artefacto. El último informe está en [tests/resultados.md](tests/resultados.md) y la revisión de seguridad que se apoya en ellas, en [OWASP.md](OWASP.md).
+
+> [!CAUTION]
+> Las pruebas crean y modifican datos, y la última bloquea el ingreso desde la IP local por 15 minutos. Solo se ejecutan contra la demostración en `127.0.0.1`.
 
 ## Contexto académico
 
 | | |
 | --- | --- |
 | **Metodología** | Design Science Research (Peffers et al., 2007) con sprints de Scrum. |
-| **Evaluación** | Pruebas funcionales y de migración, revisión OWASP Top 10, indicadores de calidad de datos y cuestionario SUS. |
+| **Evaluación** | Pruebas funcionales ([automatizadas](#pruebas-automatizadas)) y de migración, [revisión OWASP Top 10](OWASP.md), indicadores de calidad de datos y cuestionario SUS. |
 | **Hitos** | Solemne I · 20-11-2026 → Entrega II, plataforma en producción y este repositorio · 23-12-2026 → Entrega final · 13-01-2027. |
+
+## Derechos de autor y uso
+
+© 2026 Luis Vargas Vergara. Todos los derechos reservados.
+
+Desarrollado como proyecto de título para Ingeniería en Computación e Informática, Universidad Gabriela Mistral (Chile). Se permite consultar el código con fines académicos y de evaluación. Cualquier copia, modificación, distribución o uso comercial requiere autorización escrita del autor. Los nombres y logos de OX3 y Magallanes ROV Marine pertenecen a sus empresas y se usan como caso de estudio.
+
+Ver [LICENSE](LICENSE).
