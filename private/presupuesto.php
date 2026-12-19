@@ -486,7 +486,7 @@ function psGetRequests(): void {
     $b=psGet((int)($_GET['ps_print']??$_GET['ps_csv'])); if(!$b) stop(404,'Presupuesto no encontrado.');
     if(isset($_GET['ps_print'])) {
         audit('Impresión de presupuesto',$b['numero']); ?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($b['numero'])?> · Presupuesto <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=17"></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($b['numero'])?> · Presupuesto <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=18"></head>
 <body class="print-page"><div class="print-bar no-print"><a class="btn ghost small" href="<?=e('index.php?pres='.$b['id'])?>">← Volver</a><span>Para imprimir o guardar como PDF usa <b>Ctrl + P</b> (<b>Cmd + P</b> en Mac), tamaño Carta y márgenes «Ninguno».</span></div>
 <div class="sheet-wrap"><?php psSheet($b)?></div></body></html><?php exit;
     }

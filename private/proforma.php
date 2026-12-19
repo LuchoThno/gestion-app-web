@@ -290,7 +290,7 @@ function pfGetRequests(): void {
     if(isset($_GET['pf_print'])) {
         $p=pfGet((int)$_GET['pf_print']); if(!$p) stop(404,'Proforma no encontrada.');
         audit('Impresión de proforma',$p['numero']); ?><!doctype html>
-<html lang="<?=e($p['idioma'])?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($p['numero'])?> · <?=tr($p['idioma'],'Proforma','Proforma invoice')?> <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=17"></head>
+<html lang="<?=e($p['idioma'])?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($p['numero'])?> · <?=tr($p['idioma'],'Proforma','Proforma invoice')?> <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=18"></head>
 <body class="print-page"><div class="print-bar no-print"><a class="btn ghost small" href="<?=e('index.php?pf='.$p['id'])?>">← Volver</a><span>Para imprimir o guardar como PDF usa <b>Ctrl + P</b> (<b>Cmd + P</b> en Mac), tamaño Carta y márgenes «Ninguno».</span></div>
 <div class="sheet-wrap"><?php pfSheet($p)?></div></body></html><?php exit;
     }

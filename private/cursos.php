@@ -372,7 +372,7 @@ function cuGetRequests(): void {
     $row=$cu; $c=$cu['c'];
     if(isset($_GET['ver']) && (int)$_GET['ver']!==(int)$cu['version']){ $v=cuVersion((int)$cu['id'],(int)$_GET['ver']); if(!$v) stop(404,'Versión no encontrada.'); $row=['codigo'=>$cu['codigo'],'version'=>$v['version']]; $c=$v['c']; }
     audit('Impresión de ficha de curso',$cu['codigo'].' · versión '.(int)$row['version']); ?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($cu['codigo'])?> · Ficha del curso <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=17"></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($cu['codigo'])?> · Ficha del curso <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=18"></head>
 <body class="print-page"><div class="print-bar no-print"><a class="btn ghost small" href="<?=e('index.php?curso='.$cu['id'])?>">← Volver</a><span>Para imprimir o guardar como PDF usa <b>Ctrl + P</b> (<b>Cmd + P</b> en Mac), tamaño Carta y márgenes «Ninguno».</span></div>
 <div class="sheet-wrap"><?php cuSheet($row,$c,isset($_GET['precio']))?></div></body></html><?php exit;
 }
