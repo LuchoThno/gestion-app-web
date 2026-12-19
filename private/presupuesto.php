@@ -352,16 +352,23 @@ function psPost(string $action): void {
     }
     if ($action==='ps_dup' && $canEdit) {
         $b=psGet((int)post('id')); if(!$b) throw new RuntimeException('El presupuesto no existe.');
+        $name=post('ai_name')!==''?cleanName(post('ai_name'),120):shortText($b['nombre'].' (copia)',120);
+        $participants=(int)$b['participantes'];
+        if(array_key_exists('ai_participants',$_POST)){
+            $value=post('ai_participants');
+            if(preg_match('/^\d{1,6}$/',$value)!==1||(int)$value>100000) throw new RuntimeException('Indica un número válido de participantes entre 0 y 100.000.');
+            $participants=(int)$value;
+        }
         $now=gmdate('c');
         $db->exec('BEGIN IMMEDIATE');
         try {
             $num=psNextNumero();
-            query('INSERT INTO ps_budgets(numero,nombre,tipo,codigo,cliente,project_id,center_id,participantes,horas,alerta,obs,estado,owner,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$num,shortText($b['nombre'].' (copia)',120),$b['tipo'],$b['codigo'],$b['cliente'],$b['project_id'],$b['center_id'],$b['participantes'],$b['horas'],$b['alerta'],$b['obs'],'Borrador',$user['id'],$now,$now]);
+            query('INSERT INTO ps_budgets(numero,nombre,tipo,codigo,cliente,project_id,center_id,participantes,horas,alerta,obs,estado,owner,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$num,$name,$b['tipo'],$b['codigo'],$b['cliente'],$b['project_id'],$b['center_id'],$participants,$b['horas'],$b['alerta'],$b['obs'],'Borrador',$user['id'],$now,$now]);
             $nid=(int)$db->lastInsertId();
             foreach($b['lines'] as $i=>$l) query('INSERT INTO ps_lines(budget_id,tipo,categoria,descripcion,cantidad,unidad,precio,base,ret,monto,orden) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[$nid,$l['tipo'],$l['categoria'],$l['descripcion'],$l['cantidad'],$l['unidad'],$l['precio'],$l['base'],$l['ret'],$l['monto'],$i]);
             $db->exec('COMMIT');
         } catch(Throwable $ex) { $db->exec('ROLLBACK'); throw $ex; }
-        audit('Duplicación de presupuesto',$b['numero'].' → '.$num);
+        audit('Duplicación de presupuesto',$b['numero'].' → '.$num.' · '.$name);
         go('Copia creada como '.$num.'. Ajusta el nombre, las fechas y el centro de costo de la nueva versión antes de enviarla.',['pres'=>$nid,'edit'=>1]);
     }
     if ($action==='ps_real' && $canEdit) {

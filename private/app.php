@@ -63,7 +63,7 @@ function turnstileValid(string $secret, string $token): bool {
 }
 /** Token del formulario y la empresa en que se abrió (si se cambió de empresa en otra pestaña, el envío se rechaza). */
 function csrf(): string { global $empresaSet, $empresaKey; return '<input type="hidden" name="csrf" value="'.e($_SESSION['csrf']).'">'.($empresaSet?'<input type="hidden" name="emp" value="'.e($empresaKey).'">':''); }
-const APP_TABS=['account','users','activity','oc','oc_new','oc_cfg','cot','cot_new','cot_cfg','cc','cc_movs','cc_new','cc_rends','cc_rend_new','cc_cfg','pend','security','dash','ps','ps_new','cu','cu_new','cu_cfg','cu_import','pf','pf_new','pf_cfg'];
+const APP_TABS=['account','users','activity','oc','oc_new','oc_cfg','cot','cot_new','cot_cfg','cc','cc_movs','cc_new','cc_rends','cc_rend_new','cc_cfg','pend','security','dash','ps','ps_new','cu','cu_new','cu_cfg','cu_import','pf','pf_new','pf_cfg','ai'];
 /** Redirige a index.php con parámetros enteros ya validados (p, f, preview, oc, cot, pf, mov, rend, pres, curso, ver, edit, tab, vista). */
 function go(string $message='', array $to=[]): never {
     $_SESSION['message']=$message;
@@ -205,6 +205,7 @@ require __DIR__.'/contable.php';
 require __DIR__.'/dash.php';
 require __DIR__.'/presupuesto.php';
 require __DIR__.'/cursos.php';
+require __DIR__.'/ai.php';
 if ($cli) return;
 register_shutdown_function('afterResponse');
 // Roles obligados a la verificación en dos pasos: sin activarla solo pueden enrolarse o salir.
@@ -297,6 +298,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             if (!$mfaForce && !$empresaSet) throw new RuntimeException('Elige una empresa para continuar.');
             // Formulario abierto en otra empresa (se cambió de empresa en otra pestaña): no aplicar el cambio aquí.
             if ($empresaSet && post('emp')!=='' && post('emp')!==$empresaKey) go('No se guardó: ese formulario era de '.(empresas()[post('emp')]['nombre']??'otra empresa').' y ahora estás en '.empresa()['nombre'].'. Revisa los datos y vuelve a intentarlo.');
+            if (in_array($action,['ai_index','ai_ask','ai_verify'],true)) aiPost($action);
             if ($action==='password') {
                 if (!password_verify(is_string($_POST['current_password']??null)?$_POST['current_password']:'',$user['password']) || !validPassword(passwordInput())) throw new RuntimeException('Verifica tu clave actual y usa una nueva de 12 a 72 caracteres.');
                 query('UPDATE users SET password=? WHERE id=?',[password_hash(passwordInput(),PASSWORD_DEFAULT),$user['id']]);

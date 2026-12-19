@@ -13,7 +13,7 @@ Proyecto de título · Ingeniería en Computación e Informática · Universidad
 
 ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-por%20empresa-003B57?logo=sqlite&logoColor=white)
-![Sin dependencias](https://img.shields.io/badge/dependencias-0-2ea44f)
+![IA local](https://img.shields.io/badge/IA-Ollama%20local-2ea44f)
 ![PWA](https://img.shields.io/badge/PWA-instalable-5A0FC8?logo=pwa&logoColor=white)
 ![OWASP](https://img.shields.io/badge/OWASP-Top%2010-000000?logo=owasp&logoColor=white)
 ![Estado](https://img.shields.io/badge/estado-MVP%20en%20producción-0f2a45)
@@ -116,6 +116,7 @@ flowchart LR
 | 📊 **Presupuestos** | Partidas por curso u operación, aprobación y versiones; control de ejecución con semáforo, compromisos de OC, retención de honorarios y punto de equilibrio. |
 | 🧾 **Comercial y compras** | Cotizaciones y órdenes de compra con correlativo por empresa, estados, hoja imprimible y CSV. |
 | 📁 **Gestión documental** | Proyectos, carpetas, categorías y búsqueda; vista previa en el servidor de PDF, imágenes, Word, Excel y PowerPoint, sin enviar archivos a terceros. |
+| 🤖 **Asistente IA local** | Búsqueda híbrida semántica y textual por empresa, consultas exactas para listados y totales, citas verificables y propuestas de presupuestos como borradores confirmados por el usuario. |
 | 📈 **Dashboard y avisos** | Ingresos frente a costos, distribución del gasto y comparación entre períodos; pendientes por rol y avisos por correo. |
 | 🎓 **Cursos** (OX3) | Diseño y evaluación económica con escenarios y prorrateo de costos fijos; cotización desde el curso; importación desde Excel. |
 | 🌊 **Proformas** (MRM) | Servicios ROV en español o inglés y en CLP, USD o EUR. Agregado después de la Solemne I. |
@@ -179,6 +180,16 @@ php -S 127.0.0.1:8080 -t public_html
 En `private/config.php` local usar `https_only => false`, `app_url => 'http://127.0.0.1:8080/'`, una `setup_key` propia y `smtp_host` vacío, para que la copia local no redirija al dominio de producción ni envíe correos reales.
 
 Para ver la plataforma con datos sin instalar nada, usar la [demostración](#demostración).
+
+**Módulo de IA (opcional):** requiere Rust/Cargo y [Ollama](https://ollama.com/) instalados en el mismo servidor. Descarga los modelos y compila el ejecutable:
+
+```sh
+ollama pull nomic-embed-text
+ollama pull qwen2.5:3b
+cargo build --manifest-path private/ai/Cargo.toml --release
+```
+
+Mantén el servicio de Ollama activo y usa una URL de `localhost` (por defecto `http://127.0.0.1:11434`). En la aplicación, abre **Asistente IA** y actualiza el índice; el botón **Verificar cobertura** comprueba registros, dimensiones vectoriales y entradas FTS5. La recuperación combina BM25/FTS5 con vectores mediante Reciprocal Rank Fusion. Listas, conteos y totales permitidos se resuelven con SQL fijo, sin enviar la consulta al modelo; una propuesta de presupuesto nunca se guarda hasta que un editor o administrador confirma su creación como borrador. Actualiza el índice para incorporar cambios recientes. El índice es local, separado por empresa y regenerable, pero contiene texto derivado de datos sensibles: protégelo como a la base SQLite. No se incluye en respaldos porque puede reconstruirse. PDF escaneados e imágenes quedan indexados por metadatos, sin OCR.
 
 **Estructura**
 

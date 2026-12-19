@@ -1,6 +1,6 @@
 # Documentación técnica — OX3 Gestión
 
-Fecha de revisión: 24 de octubre de 2026. Documento basado en el código del repositorio; no constituye una verificación del servidor de producción. No contiene credenciales ni datos de las bases locales.
+Fecha de revisión: 18 de diciembre de 2026. Documento basado en el código del repositorio; no constituye una verificación del servidor de producción. No contiene credenciales ni datos de las bases locales.
 
 > **Nota.** Este documento se revisó el 24-10-2026. Desde entonces se agregaron los módulos **Cursos** (`cursos.php`, `cursos_view.php`, `cursos_xlsx.php`), **Proformas** (`proforma.php`, `proforma_view.php`) y el soporte bilingüe y multimoneda (`intl.php`), además de la instalación como app (PWA). La carpeta `private/private/` ya no existe. El alcance del MVP y los incrementos están en [README.md](README.md).
 
@@ -20,6 +20,8 @@ flowchart TD
     S --> M[Módulos de negocio]
     M --> D[(SQLite de la empresa)]
     M --> U[Documentos privados en uploads]
+    M --> AI[CLI Rust · Ollama en localhost]
+    AI --> IX[(Índice semántico por empresa)]
     M --> V[Vistas PHP y CSS]
     V --> B
     A --> N[Notificaciones y cola de correo]
@@ -49,6 +51,7 @@ Los módulos comparten variables y funciones globales, principalmente `$db`, `$c
 | `private/cron.php` | Ejecución programada por consola. |
 | `private/respaldo.php` | Herramienta de descifrado, verificación y restauración. |
 | `private/office.php` | Conversión de documentos Office a vistas HTML. |
+| `private/ai.php`, `private/ai_view.php`, `private/ai/` | Interfaz autenticada y CLI Rust para indexación semántica y recuperación local con Ollama. |
 | `private/qr.php` | Generación de códigos QR, utilizada por el enrolamiento TOTP. |
 | `private/.htaccess` | Deniega acceso HTTP al directorio. |
 | `private/private/` | Copia adicional de parte del código; no es la ruta cargada por el punto de entrada principal. |
@@ -73,6 +76,7 @@ No publicar la carpeta raíz completa como raíz web. `app.php` rechaza su ejecu
 
 - Base principal: `private/gestion.sqlite`, con usuarios compartidos, intentos de ingreso, asignaciones y datos de OX3.
 - Base adicional: `private/empresas/mrm/gestion.sqlite`, con datos propios de MRM.
+- Índice de IA: `private/ai-index.sqlite` por empresa, junto a su base; se puede eliminar y regenerar, y no forma parte de los respaldos.
 - La base adicional adjunta la principal con `ATTACH DATABASE ... AS core`.
 - `GestionPDO` elimina las referencias `REFERENCES users(id)` al crear tablas en bases adicionales, porque SQLite no permite claves foráneas entre bases. Esas relaciones no tienen la misma garantía referencial que en la base principal.
 - Los administradores acceden a todas las empresas; los demás usuarios, a las asignadas en `user_companies`.
@@ -97,6 +101,22 @@ Un movimiento puede tener varios repartos en `cc_splits` y varios comprobantes e
 
 Los importes monetarios principales se guardan como enteros y se presentan en pesos chilenos; cantidades, porcentajes y horas pueden usar valores decimales. Las fechas de negocio usan `America/Santiago`; muchos registros de creación y actualización se guardan mediante `gmdate('c')` en UTC.
 
+### Asistente semántico local
+
+El módulo `private/ai/` compila un ejecutable Rust que la sesión PHP autenticada invoca por `proc_open`; no expone un puerto ni recibe solicitudes directas desde Internet. El proceso abre en solo lectura la SQLite de la empresa activa, extrae texto de TXT, CSV, PDF, DOCX, XLSX y PPTX, y mantiene embeddings en un índice independiente de esa empresa. Los datos se envían únicamente a Ollama en localhost para embeddings y generación. Se excluyen tablas de usuarios, autenticación, auditoría, notificaciones y configuración interna, además de columnas con secretos o credenciales.
+
+La indexación crea fichas naturales para datos comerciales y financieros, además de fragmentos de documentos. La búsqueda combina FTS5/BM25 con vectores mediante Reciprocal Rank Fusion. Listas, conteos y totales de presupuestos, cotizaciones, órdenes de compra, movimientos y cursos permitidos usan consultas SQL fijas sobre la base activa, no SQL generado por el modelo. Las respuestas generativas limitan el contexto a 10.000 caracteres (`num_ctx=4096`, hasta 512 tokens) y limpian citas que no correspondan a fuentes mostradas.
+
+Las propuestas de presupuesto se derivan de un presupuesto existente y solo se convierten en borrador tras la confirmación explícita de un administrador/editor; no crean partidas nuevas ni alteran la base original. El reporte de cobertura compara los registros actuales con los fragmentos, dimensiones de embeddings y entradas FTS5. Los cambios se detectan por hash local y solo requieren re-embeddings para registros modificados. Los roles de lectura pueden consultar; solo administrador/editor puede actualizar o verificar el índice. La aplicación registra la acción sin guardar la pregunta. PDF escaneados e imágenes quedan con metadatos, sin OCR. El índice contiene texto derivado de datos empresariales y debe recibir los mismos permisos restrictivos que la base; regenerarlo tras una restauración.
+
+Compilación y modelos requeridos:
+
+```sh
+ollama pull nomic-embed-text
+ollama pull qwen2.5:3b
+cargo build --manifest-path private/ai/Cargo.toml --release
+```
+
 ## 6. Módulos funcionales
 
 | Módulo | Archivos | Funciones principales |
@@ -108,6 +128,7 @@ Los importes monetarios principales se guardan como enteros y se presentan en pe
 | Contabilidad | `contable.php`, `contable_view.php` | Ingresos, gastos, distribución por centros, comprobantes, rendiciones y CSV. |
 | Presupuestos | `presupuesto.php`, `presupuesto_view.php` | Planificación, aprobación, ejecución, alertas y comparación con movimientos. |
 | Indicadores | `dash.php`, `dash_view.php` | Filtros, comparaciones de periodos y gráficos SVG. |
+| Asistente IA | `ai.php`, `ai_view.php`, `ai/` | Indexación incremental, búsqueda vectorial local por empresa y respuestas acotadas con Ollama. |
 
 Estados definidos en código:
 

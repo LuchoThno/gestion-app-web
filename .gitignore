@@ -13,6 +13,7 @@ app.key*
 *.db
 *.db-*
 *.ox3bak
+private/ai/target/
 uploads/
 private/empresas/
 backups/

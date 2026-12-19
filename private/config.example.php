@@ -29,4 +29,10 @@ return [
     'backup_key' => '',
     'backup_keep' => 7,          // cuántos respaldos conservar en el servidor
     'backup_auto_hours' => 24,   // cada cuántas horas crear uno automático (0 = solo manual)
+
+    // IA local: instala Ollama y los modelos indicados; nunca apuntes esta URL a un servicio remoto.
+    'ai_ollama_url' => 'http://127.0.0.1:11434',
+    'ai_embedding_model' => 'nomic-embed-text',
+    'ai_chat_model' => 'qwen2.5:3b',
+    'ai_binary' => __DIR__.'/ai/target/release/gestion-ai',
 ];

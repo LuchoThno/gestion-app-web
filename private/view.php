@@ -181,6 +181,7 @@ $nPendWork=count(array_filter($pending,fn($p)=>$p['kind']!=='seguridad'));
     <a href="index.php"<?=$active($mode==='home')?>><?=ic('home')?>Inicio</a>
     <a href="<?=e(url(['tab'=>'pend']))?>"<?=$active($mode==='pend')?>><?=ic('bell')?>Pendientes<?php if($pending):?><span class="count cc-count" title="Pendientes"><?=count($pending)?></span><?php endif?></a>
     <a href="<?=e(url(['tab'=>'dash']))?>"<?=$active($mode==='dash')?>><?=ic('trend')?>Dashboard</a>
+    <a href="<?=e(url(['tab'=>'ai']))?>"<?=$active($mode==='ai')?>><?=ic('search')?>Asistente IA</a>
     <a href="<?=e(url(['p'=>0]))?>"<?=$active($mode!=='home'&&$mode!=='search'&&!$tab&&$curP===0)?>><?=ic('inbox')?>General<span class="count"><?=$generalCount?></span></a>
   </nav>
   <div class="side-title"><span>Proyectos</span><?php if($canEdit):?><details class="pop pop-side"><summary class="mini-btn" title="Nuevo proyecto"><?=ic('plus')?><span class="sr">Nuevo proyecto</span></summary><form method="post" class="pop-body"><?=csrf()?><strong>Nuevo proyecto</strong><label>Nombre<input name="name" maxlength="80" required placeholder="<?=e(txEmp('Ej: Curso OMI 2026','Ej: Inspección ROV Terminal Mardones'))?>"></label><label>Descripción <small>(opcional)</small><input name="description" maxlength="300"></label><button class="primary" name="action" value="add_project">Crear proyecto</button></form></details><?php endif?></div>
@@ -220,7 +221,7 @@ $nPendWork=count(array_filter($pending,fn($p)=>$p['kind']!=='seguridad'));
 <main class="content">
 <?php if($error): ?><div class="alert error" role="alert"><?=e($error)?></div><?php endif ?><?php if($message): ?><div class="alert" role="status"><?=e($message)?></div><?php endif ?>
 
-<?php if($mode==='home'): $recent=query($select.' ORDER BY files.id DESC LIMIT 8')->fetchAll(PDO::FETCH_ASSOC); $nfolders=(int)query('SELECT COUNT(*) FROM folders')->fetchColumn(); ?>
+<?php if($mode==='ai'): require __DIR__.'/ai_view.php'; elseif($mode==='home'): $recent=query($select.' ORDER BY files.id DESC LIMIT 8')->fetchAll(PDO::FETCH_ASSOC); $nfolders=(int)query('SELECT COUNT(*) FROM folders')->fetchColumn(); ?>
 <div class="page-head"><div><span class="eyebrow muted">ESPACIO DE TRABAJO</span><h1>Hola, <?=e(explode(' ',$user['name'])[0])?></h1><p class="subtitle">Organiza los documentos de <?=e(empresa()['nombre'])?> por proyectos y carpetas.</p></div></div>
 <?php if($pending):?><section class="pend-home"><div class="block-head"><h2><?=ic('bell')?>Tienes <?=count($pending)?> pendiente<?=count($pending)===1?'':'s'?></h2><a class="btn ghost small" href="<?=e(url(['tab'=>'pend']))?>">Ver todos</a></div>
 <ul class="pend-list"><?php foreach(array_slice($pending,0,4) as $it):?><li class="pk-<?=e($it['kind'])?>"><a href="<?=e(url($it['link']))?>"><b><?=e($it['title'])?></b><small><?=e($it['detail'])?></small></a></li><?php endforeach?></ul></section><?php endif?>
