@@ -9,6 +9,8 @@ set_exception_handler(function(Throwable $e): void {
 /** Llama a una función de PHP solo si el hosting no la deshabilitó (disable_functions): en PHP 8 llamar a una deshabilitada es un error fatal, aun con @. */
 function safeCall(string $fn, mixed ...$args): mixed { return function_exists($fn) ? @$fn(...$args) : null; }
 function e(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+/** Cantidad con el sustantivo en singular o plural: cuenta(1,'documento','documentos') → «1 documento». */
+function cuenta(int $n, string $uno, string $varios): string { return $n.' '.($n===1?$uno:$varios); }
 function stop(int $code, string $text): never { http_response_code($code); exit($text); }
 $root = realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '';
 $path = realpath(__DIR__);

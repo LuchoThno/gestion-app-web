@@ -23,7 +23,7 @@ unset($_SESSION['ai_result']);
       </section>
     <?php endif?>
   <?php elseif(isset($aiState['result'])): $result=$aiState['result'];?>
-    <?php if(isset($result['answer'])&&empty($result['proposal'])):?><section class="card ai-answer"><h2>Respuesta</h2><p><?=nl2br(e($result['answer']))?></p>
+    <?php if(isset($result['answer'])&&empty($result['proposal'])):?><section class="card ai-answer"><h2>Respuesta</h2><?php if(($aiState['question']??'')!==''):?><p class="hint">Pregunta: <?=e($aiState['question'])?></p><?php endif?><p><?=nl2br(e($result['answer']))?></p>
       <?php if(!empty($result['sources'])):?><h3>Fuentes consultadas</h3><ul><?php foreach($result['sources'] as $source):?><li><strong><?=e($source['citation']??'')?> <?=e($source['title']??'')?></strong> <span class="muted"><?=e($source['kind']??'')?></span></li><?php endforeach?></ul><?php endif?>
     </section><?php endif?>
     <?php if(isset($result['table'])&&is_array($result['table'])): $table=$result['table'];?>
@@ -55,7 +55,7 @@ unset($_SESSION['ai_result']);
   <h2>Haz una pregunta</h2>
   <form method="post" class="stack"><?=csrf()?>
     <label for="ai-question">Pregunta sobre documentos, cursos, compras o finanzas</label>
-    <textarea id="ai-question" name="question" rows="4" maxlength="2000" required placeholder="Ej.: ¿Qué gastos se registraron para el proyecto…?"><?=e(($aiState['action']??'')==='ai_ask'?($aiState['question']??''):'')?></textarea>
+    <textarea id="ai-question" name="question" rows="4" maxlength="2000" required placeholder="Ej.: ¿Qué gastos se registraron para el proyecto…?"></textarea>
     <div class="ai-actions"><button class="primary" name="action" value="ai_ask">Consultar</button>
       <?php if($canEdit):?><button class="ghost" name="action" value="ai_index">Actualizar índice semántico</button><button class="ghost" name="action" value="ai_verify">Verificar cobertura</button><?php endif?>
     </div>

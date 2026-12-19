@@ -298,7 +298,7 @@ function cotGetRequests(): void {
     if(isset($_GET['cot_print'])) {
         $c=cotGet((int)$_GET['cot_print']); if(!$c) stop(404,'Cotización no encontrada.');
         audit('Impresión de cotización',$c['numero']); ?><!doctype html>
-<html lang="<?=e($c['idioma'])?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($c['numero'])?> · <?=tr($c['idioma'],'Cotización','Quotation')?> <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=17"></head>
+<html lang="<?=e($c['idioma'])?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($c['numero'])?> · <?=tr($c['idioma'],'Cotización','Quotation')?> <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=18"></head>
 <body class="print-page"><div class="print-bar no-print"><a class="btn ghost small" href="<?=e('index.php?cot='.$c['id'])?>">← Volver</a><span>Para imprimir o guardar como PDF usa <b>Ctrl + P</b> (<b>Cmd + P</b> en Mac), tamaño Carta y márgenes «Ninguno».</span></div>
 <div class="sheet-wrap"><?php cotSheet($c)?></div></body></html><?php exit;
     }

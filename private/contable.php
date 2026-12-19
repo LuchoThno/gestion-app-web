@@ -434,7 +434,7 @@ function ccGetRequests(): void {
     if(isset($_GET['cc_rend_print'])) {
         $r=ccRend((int)$_GET['cc_rend_print']); if(!$r) stop(404,'Rendición no encontrada.');
         audit('Impresión de rendición',$r['numero']); ?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($r['numero'])?> · Rendición <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=17"></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e($r['numero'])?> · Rendición <?=e(empresa()['corto'])?></title><link rel="stylesheet" href="assets/style.css?v=18"></head>
 <body class="print-page"><div class="print-bar no-print"><a class="btn ghost small" href="<?=e('index.php?rend='.$r['id'])?>">← Volver</a><span>Para imprimir o guardar como PDF usa <b>Ctrl + P</b> (<b>Cmd + P</b> en Mac), tamaño Carta y márgenes «Ninguno».</span></div>
 <div class="sheet-wrap"><?php ccRendSheet($r)?></div></body></html><?php exit;
     }
