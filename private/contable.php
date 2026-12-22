@@ -147,6 +147,9 @@ function ccValidateMov(array $m): void {
     if($m['descripcion']==='') throw new RuntimeException('Escribe una descripción.');
     if($m['monto']<=0) throw new RuntimeException('El monto total debe ser mayor que 0.');
     if($m['iva']>=$m['monto']) throw new RuntimeException('El IVA debe ser menor que el monto total (el total incluye el IVA).');
+    // H-01: la categoría y el medio de pago son obligatorios; sin ellos el resultado por partida y la conciliación quedan incompletos.
+    if($m['categoria']==='') throw new RuntimeException('Elige la categoría del movimiento.');
+    if($m['medio']==='') throw new RuntimeException('Elige el medio de pago.');
 }
 /** Guarda los comprobantes enviados en el campo comprobantes[]. Devuelve [cargados, rechazados]. */
 function ccSaveFiles(int $movId): array {
@@ -189,6 +192,8 @@ function ccDeleteMov(array $m): void {
 function ccFilesMsg(int $ok, array $failed): string {
     return ($ok?($ok===1?' 1 comprobante adjunto.':' '.$ok.' comprobantes adjuntos.'):'').($failed?' No se adjuntaron: '.implode(' · ',$failed):'');
 }
+/** Administradores activos distintos del indicado (para la regla de segregación de funciones H-07). */
+function ccOtrosAdmins(int $uid): int { return (int)query("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1 AND id<>?",[$uid])->fetchColumn(); }
 function ccTouchRend(?int $rid): void { if($rid) query('UPDATE cc_rendiciones SET updated=? WHERE id=?',[gmdate('c'),$rid]); }
 
 /** Acciones POST del módulo (dentro del try de app.php, con usuario autenticado). */
@@ -269,8 +274,15 @@ function ccPost(string $action): void {
         if($r['estado']!=='Enviada') throw new RuntimeException('Solo se puede aprobar o rechazar una rendición enviada.');
         $ok=post('decision')==='aprobar'; $nota=ocText(post('revision'),600);
         if(!$ok && $nota==='') throw new RuntimeException('Indica el motivo del rechazo para que el responsable pueda corregirla.');
+        // H-07 (segregación de funciones): quien creó la rendición no la aprueba si hay otro administrador activo que pueda hacerlo.
+        // Si es el único administrador, la aprobación exige una justificación y queda en la bitácora como autoaprobación.
+        $propia=$ok && (int)$r['owner']===(int)$user['id'];
+        if($propia){
+            if(ccOtrosAdmins((int)$user['id'])>0) throw new RuntimeException('Creaste esta rendición: debe aprobarla otro administrador.');
+            if($nota==='') throw new RuntimeException('Creaste esta rendición y eres el único administrador: escribe la justificación de la autoaprobación. Quedará registrada en la bitácora.');
+        }
         query('UPDATE cc_rendiciones SET estado=?,revision=?,reviewer=?,reviewed=?,updated=? WHERE id=?',[$ok?'Aprobada':'Rechazada',$nota,$user['id'],gmdate('c'),gmdate('c'),$r['id']]);
-        audit($ok?'Aprobación de rendición':'Rechazo de rendición',$r['numero'].($nota!==''?' · '.$nota:''));
+        audit($propia?'Autoaprobación de rendición':($ok?'Aprobación de rendición':'Rechazo de rendición'),$r['numero'].($nota!==''?' · '.$nota:''));
         wfEvent('rend',ccRend((int)$r['id']),$ok?'Aprobada':'Rechazada');
         go('Rendición '.$r['numero'].($ok?' aprobada. Sus gastos ya cuentan en los resultados.':' rechazada. El responsable puede corregirla y volver a enviarla.'),['rend'=>(int)$r['id']]);
     }

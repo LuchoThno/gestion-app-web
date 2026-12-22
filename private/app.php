@@ -433,6 +433,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
                     go('Archivo eliminado.',here($f['project_id']!==null?(int)$f['project_id']:null,$f['folder_id']!==null?(int)$f['folder_id']:null)); }
                 go('Archivo eliminado.');
             }
+            // H-08: toda acción atendida termina con go() o con un error; si se llega aquí, la acción no existe o el rol no la permite.
+            // Se registra en la bitácora para que el administrador pueda revisar los intentos denegados.
+            if ($action!=='') { audit('Acción denegada',$action.' · rol '.$user['role']); throw new RuntimeException('No tienes permiso para realizar esta acción.'); }
         }
     } catch(RuntimeException $ex) { $error=$ex instanceof PDOException ? 'Error de almacenamiento. Revisa el registro del hosting.' : $ex->getMessage(); }
 }

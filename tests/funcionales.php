@@ -52,6 +52,12 @@ final class Cliente {
     }
     public function get(string $query = ''): self { return $this->run($this->base . ($query !== '' ? '?' . ltrim($query, '?') : '')); }
     public function post(array $data, bool $multipart = false): self { return $this->run($this->base, $data, $multipart); }
+    /** Cookies de la sesión, para reutilizarlas en peticiones paralelas. */
+    public function cookie(): string {
+        $p = [];
+        foreach (curl_getinfo($this->h, CURLINFO_COOKIELIST) as $l) { $f = explode("\t", $l); if (count($f) >= 7) $p[] = $f[5] . '=' . $f[6]; }
+        return implode('; ', $p);
+    }
     public function header(string $k): string { return implode(', ', $this->headers[strtolower($k)] ?? []); }
     public function csrf(): string {
         if (!preg_match('/name="csrf" value="([^"]+)"/', $this->body)) $this->get();
@@ -213,14 +219,14 @@ prueba('PA-18', 'RF-04, RF-13 · P-09', 'Un gasto repartido 50/50 entre dos cent
     $cs = db('ox3')->query('SELECT id FROM cc_centers WHERE activo=1 ORDER BY id LIMIT 2')->fetchAll(PDO::FETCH_COLUMN);
     if (count($cs) < 2) return [false, 'la demo no tiene dos centros activos'];
     ingresar('editor@demo.test', 'ox3')->accion('cc_mov_save', ['tipo' => 'gasto', 'fecha' => date('Y-m-d'), 'monto' => '100000', 'iva' => '0',
-        'descripcion' => 'Gasto repartido prueba automática', 'sp_center' => $cs, 'sp_pct' => ['50', '50'], 'sp_monto' => ['', '']]);
+        'descripcion' => 'Gasto repartido prueba automática', 'categoria' => 'Otros gastos', 'medio' => 'Transferencia', 'sp_center' => $cs, 'sp_pct' => ['50', '50'], 'sp_monto' => ['', '']]);
     $mid = (int) val('ox3', "SELECT id FROM cc_movs WHERE descripcion='Gasto repartido prueba automática'");
     $s = db('ox3')->query("SELECT center_id, monto FROM cc_splits WHERE mov_id=$mid ORDER BY center_id")->fetchAll(PDO::FETCH_KEY_PAIR);
     return [$mid > 0 && count($s) === 2 && array_sum($s) === 100000 && min($s) === 50000, 'repartos: ' . json_encode($s)];
 });
 prueba('PA-19', 'RF-04 · validación', 'Un gasto con IVA mayor o igual al total se rechaza', function () {
     $antes = (int) val('ox3', 'SELECT COUNT(*) FROM cc_movs');
-    $c = ingresar('editor@demo.test', 'ox3')->accion('cc_mov_save', ['tipo' => 'gasto', 'fecha' => date('Y-m-d'), 'monto' => '1000', 'iva' => '1000', 'descripcion' => 'IVA inválido']);
+    $c = ingresar('editor@demo.test', 'ox3')->accion('cc_mov_save', ['tipo' => 'gasto', 'fecha' => date('Y-m-d'), 'monto' => '1000', 'iva' => '1000', 'descripcion' => 'IVA inválido', 'categoria' => 'Otros gastos', 'medio' => 'Efectivo']);
     return $antes === (int) val('ox3', 'SELECT COUNT(*) FROM cc_movs') && str_contains($c->body, 'IVA debe ser menor');
 });
 
@@ -302,7 +308,7 @@ prueba('PA-27', 'RF-01, RF-04 · OWASP A05 (XSS)', 'Texto con código HTML/JS se
     $c = ingresar('editor@demo.test', 'ox3');
     $c->accion('add_project', ['name' => 'XSS ' . $x, 'description' => $x]);
     $pid = (int) val('ox3', "SELECT id FROM projects WHERE name LIKE 'XSS %' ORDER BY id DESC LIMIT 1");
-    $c->accion('cc_mov_save', ['tipo' => 'gasto', 'fecha' => date('Y-m-d'), 'monto' => '5000', 'iva' => '0', 'descripcion' => 'XSS ' . $x]);
+    $c->accion('cc_mov_save', ['tipo' => 'gasto', 'fecha' => date('Y-m-d'), 'monto' => '5000', 'iva' => '0', 'descripcion' => 'XSS ' . $x, 'categoria' => 'Otros gastos', 'medio' => 'Efectivo']);
     $mid = (int) val('ox3', "SELECT id FROM cc_movs WHERE descripcion LIKE 'XSS %' ORDER BY id DESC LIMIT 1");
     $crudo = 0; $escapado = 0;
     foreach (['', "p=$pid", "mov=$mid", 'tab=cc_movs'] as $q) {
@@ -311,6 +317,84 @@ prueba('PA-27', 'RF-01, RF-04 · OWASP A05 (XSS)', 'Texto con código HTML/JS se
         $escapado += substr_count($h, '&lt;script&gt;alert(1)');
     }
     return [$pid > 0 && $mid > 0 && $crudo === 0 && $escapado > 0, "proyecto $pid y gasto $mid: $escapado apariciones escapadas, $crudo sin escapar"];
+});
+
+// ===== Correcciones de la revisión de la tesis (H-01, H-07, H-08) y concurrencia =====
+prueba('PA-29', 'RF-04 · H-01', 'Un gasto sin categoría o sin medio de pago se rechaza y no se guarda', function () {
+    $antes = (int) val('ox3', 'SELECT COUNT(*) FROM cc_movs');
+    $c = ingresar('editor@demo.test', 'ox3');
+    $base = ['tipo' => 'gasto', 'fecha' => date('Y-m-d'), 'monto' => '25000', 'iva' => '0', 'descripcion' => 'Gasto incompleto H-01'];
+    $c->accion('cc_mov_save', $base + ['medio' => 'Efectivo']);
+    $sinCat = str_contains($c->body, 'Elige la categoría');
+    $c->accion('cc_mov_save', $base + ['categoria' => 'Otros gastos']);
+    $sinMedio = str_contains($c->body, 'Elige el medio de pago');
+    $c->accion('cc_mov_save', $base + ['categoria' => 'Otros gastos', 'medio' => 'Efectivo']);
+    $despues = (int) val('ox3', 'SELECT COUNT(*) FROM cc_movs');
+    return [$sinCat && $sinMedio && $despues === $antes + 1, "rechazos: categoría " . ($sinCat ? 'sí' : 'no') . ", medio " . ($sinMedio ? 'sí' : 'no') . "; guardados " . ($despues - $antes) . " de 3 intentos (control positivo: el completo sí se guarda)"];
+});
+prueba('PA-30', 'RF-04 · H-01', 'Ningún movimiento nuevo queda sin categoría ni medio de pago', function () {
+    $n = (int) val('ox3', "SELECT COUNT(*) FROM cc_movs WHERE descripcion IN ('Gasto incompleto H-01','Gasto repartido prueba automática') AND (categoria='' OR medio='')");
+    return [$n === 0, "$n movimientos de prueba incompletos"];
+});
+/** Crea y envía una rendición con un gasto, como el usuario indicado. Devuelve su id. */
+function rendicionEnviada(Cliente $c, string $titulo): int {
+    $c->accion('cc_rend_save', ['titulo' => $titulo, 'fecha' => date('Y-m-d'), 'responsable' => 'Prueba', 'fondo' => '10000']);
+    $rid = (int) val('ox3', 'SELECT id FROM cc_rendiciones WHERE titulo=? ORDER BY id DESC LIMIT 1', [$titulo]);
+    $c->accion('cc_mov_save', ['rend' => $rid, 'fecha' => date('Y-m-d'), 'monto' => '8000', 'iva' => '0', 'descripcion' => "Gasto de $titulo", 'categoria' => 'Alimentación', 'medio' => 'Efectivo']);
+    $c->accion('cc_rend_send', ['id' => $rid]);
+    return $rid;
+}
+prueba('PA-31', 'RF-05 · H-07', 'Único administrador: no aprueba su propia rendición sin justificación; con ella queda como autoaprobación', function () {
+    $c = ingresar('admin@demo.test', 'ox3');
+    $rid = rendicionEnviada($c, 'Rendición propia H-07 a');
+    $c->accion('cc_rend_review', ['id' => $rid, 'decision' => 'aprobar', 'revision' => '']);
+    $sinNota = val('ox3', 'SELECT estado FROM cc_rendiciones WHERE id=?', [$rid]);
+    $c->accion('cc_rend_review', ['id' => $rid, 'decision' => 'aprobar', 'revision' => 'Único administrador; revisada con la gerencia']);
+    $conNota = val('ox3', 'SELECT estado FROM cc_rendiciones WHERE id=?', [$rid]);
+    $aud = (int) val('ox3', "SELECT COUNT(*) FROM audit WHERE action='Autoaprobación de rendición' AND detail LIKE ?", [val('ox3', 'SELECT numero FROM cc_rendiciones WHERE id=?', [$rid]) . '%']);
+    return [$rid > 0 && $sinNota === 'Enviada' && $conNota === 'Aprobada' && $aud === 1, "sin justificación: $sinNota; con justificación: $conNota; registros de autoaprobación: $aud"];
+});
+prueba('PA-32', 'RF-05 · H-07', 'Con otro administrador activo, nadie aprueba su propia rendición; el otro sí puede', function () {
+    $db = db('ox3');
+    $db->prepare('INSERT INTO users(name,email,password,role,active) VALUES(?,?,?,?,1)')->execute(['Segundo Admin', 'admin2@demo.test', password_hash(CLAVE, PASSWORD_DEFAULT), 'admin']);
+    $a2 = (int) $db->lastInsertId();
+    try {
+        $c = ingresar('admin@demo.test', 'ox3');
+        $rid = rendicionEnviada($c, 'Rendición propia H-07 b');
+        $c->accion('cc_rend_review', ['id' => $rid, 'decision' => 'aprobar', 'revision' => 'Intento con justificación']);
+        $propia = val('ox3', 'SELECT estado FROM cc_rendiciones WHERE id=?', [$rid]);
+        $msg = str_contains($c->body, 'debe aprobarla otro administrador');
+        ingresar('admin2@demo.test', 'ox3')->accion('cc_rend_review', ['id' => $rid, 'decision' => 'aprobar', 'revision' => '']);
+        $otro = val('ox3', 'SELECT estado FROM cc_rendiciones WHERE id=?', [$rid]);
+        $rev = (int) val('ox3', 'SELECT reviewer FROM cc_rendiciones WHERE id=?', [$rid]);
+    } finally { $db->prepare('UPDATE users SET active=0 WHERE id=?')->execute([$a2]); }
+    return [$propia === 'Enviada' && $msg && $otro === 'Aprobada' && $rev === $a2, "intento propio: $propia; aprobación del otro administrador: $otro"];
+});
+prueba('PA-33', 'RF-11 · H-08 · OWASP A09', 'Una acción no permitida para el rol se rechaza y queda en la bitácora', function () {
+    $antes = (int) val('ox3', "SELECT COUNT(*) FROM audit WHERE action='Acción denegada'");
+    $c = ingresar('lector@demo.test', 'ox3')->accion('add_project', ['name' => 'Proyecto denegado H-08']);
+    $e = ingresar('editor@demo.test', 'ox3')->accion('add_user', ['name' => 'Intruso H-08', 'email' => 'h08@demo.test', 'password' => CLAVE, 'role' => 'editor']);
+    $despues = (int) val('ox3', "SELECT COUNT(*) FROM audit WHERE action='Acción denegada'");
+    $guardado = (int) val('ox3', "SELECT COUNT(*) FROM projects WHERE name='Proyecto denegado H-08'") + (int) val('ox3', "SELECT COUNT(*) FROM users WHERE email='h08@demo.test'");
+    $msg = str_contains($c->body, 'No tienes permiso') && str_contains($e->body, 'No tienes permiso');
+    return [$despues - $antes === 2 && $guardado === 0 && $msg, ($despues - $antes) . ' registros de acción denegada; ' . $guardado . ' datos guardados'];
+});
+prueba('PA-34', 'RNF-08 · correlativos', 'Ocho rendiciones creadas en paralelo reciben números distintos y sin saltos', function () use ($base) {
+    $n = 8; $cs = []; $mh = curl_multi_init(); $hs = [];
+    for ($i = 0; $i < $n; $i++) $cs[] = ingresar('editor@demo.test', 'ox3');
+    $antes = (int) val('ox3', 'SELECT COUNT(*) FROM cc_rendiciones');
+    foreach ($cs as $i => $c) {
+        $h = curl_init($base);
+        curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_COOKIE => $c->cookie(), CURLOPT_POSTFIELDS => http_build_query(['action' => 'cc_rend_save', 'csrf' => $c->csrf(), 'titulo' => "Concurrencia $i", 'fecha' => date('Y-m-d'), 'responsable' => 'Prueba', 'fondo' => '0'])]);
+        curl_multi_add_handle($mh, $h); $hs[] = $h;
+    }
+    $t = microtime(true);
+    do { curl_multi_exec($mh, $act); curl_multi_select($mh); } while ($act);
+    $ms = (int) round((microtime(true) - $t) * 1000);
+    $nums = db('ox3')->query("SELECT numero FROM cc_rendiciones WHERE titulo LIKE 'Concurrencia %' ORDER BY numero")->fetchAll(PDO::FETCH_COLUMN);
+    $sec = array_map(fn($x) => (int) substr($x, -4), $nums);
+    $saltos = $sec ? (max($sec) - min($sec) + 1 - count($sec)) : -1;
+    return [count($nums) === $n && count(array_unique($nums)) === $n && $saltos === 0 && (int) val('ox3', 'SELECT COUNT(*) FROM cc_rendiciones') === $antes + $n, count($nums) . " creadas, " . count(array_unique($nums)) . " números distintos, $saltos saltos, $ms ms"];
 });
 
 // ===== Al final: deja la IP de pruebas bloqueada por 15 minutos =====
