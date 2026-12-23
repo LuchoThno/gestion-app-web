@@ -397,6 +397,61 @@ prueba('PA-34', 'RNF-08 · correlativos', 'Ocho rendiciones creadas en paralelo 
     return [count($nums) === $n && count(array_unique($nums)) === $n && $saltos === 0 && (int) val('ox3', 'SELECT COUNT(*) FROM cc_rendiciones') === $antes + $n, count($nums) . " creadas, " . count(array_unique($nums)) . " números distintos, $saltos saltos, $ms ms"];
 });
 
+// ---------- H-13: tramo histórico sin sello (instalaciones cuyo sellado inicial falló) ----------
+/** Convierte los primeros $k registros de la bitácora de OX3 en históricos sin sello y vuelve a sellar el resto, como en producción. Devuelve cómo restaurarla. */
+function bitacoraConHistoricos(int $k): callable {
+    global $priv, $config;
+    $db = db('ox3');
+    $orig = $db->query('SELECT id,prev,hash,detail FROM audit ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $anchorFile = "$priv/audit.anchor"; $anchor = @file_get_contents($anchorFile);
+    $c = trim((string) ($config['app_key'] ?? ''));
+    $key = $c !== '' ? hash('sha256', $c, true) : hex2bin(trim((string) file_get_contents("$priv/app.key")));
+    $sub = hash_hmac('sha256', 'audit', $key, true);
+    $prev = '';
+    foreach ($db->query('SELECT * FROM audit ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $a) {
+        if ((int) $a['id'] <= $k) { $db->prepare("UPDATE audit SET prev='',hash='' WHERE id=?")->execute([$a['id']]); continue; }
+        $h = hash_hmac('sha256', implode("\x1f", [(string) $a['id'], (string) ($a['actor'] ?? ''), (string) $a['action'], (string) $a['detail'], (string) $a['created'], (string) ($a['ip'] ?? ''), $prev]), $sub);
+        $db->prepare('UPDATE audit SET prev=?,hash=? WHERE id=?')->execute([$prev, $h, $a['id']]);
+        $prev = $h; $last = (int) $a['id'];
+    }
+    file_put_contents($anchorFile, $last . ' ' . $prev);
+    @unlink("$priv/audit.legacy");
+    return function () use ($db, $orig, $anchorFile, $anchor, $priv) {
+        $u = $db->prepare('UPDATE audit SET prev=?,hash=?,detail=? WHERE id=?');
+        foreach ($orig as $r) $u->execute([$r['prev'], $r['hash'], $r['detail'], $r['id']]);
+        if ($anchor !== false) file_put_contents($anchorFile, $anchor);
+        @unlink("$priv/audit.legacy");
+    };
+}
+function verificarOx3(): string { global $priv; [, $out] = cli(["$priv/cron.php", 'verificar']); return trim(preg_replace('/^\[[0-9: -]+\] /', '', explode("\n", $out)[0] ?? '')); }
+$restaurarBitacora = null;
+prueba('PA-35', 'RF-11 · H-13', 'Un tramo inicial sin sello se acepta solo contiguo desde el #1 y queda fijado en audit.legacy', function () use ($priv, &$restaurarBitacora) {
+    $restaurarBitacora = bitacoraConHistoricos(5);
+    $linea = verificarOx3();
+    $pin = trim((string) @file_get_contents("$priv/audit.legacy"));
+    return [str_contains($linea, 'íntegra') && str_starts_with($pin, '5 '), $linea . ' · audit.legacy: ' . substr($pin, 0, 14) . '…'];
+});
+prueba('PA-36', 'RF-11 · H-13 · OWASP A08', 'Con el tramo fijado, editar un histórico, vaciar el sello de un registro posterior o vaciar todo y borrar el ancla se detecta', function () use ($priv, &$restaurarBitacora) {
+    $db = db('ox3'); $det = [];
+    $d3 = (string) $db->query('SELECT detail FROM audit WHERE id=3')->fetchColumn();
+    $db->prepare('UPDATE audit SET detail=? WHERE id=3')->execute([$d3 . ' (alterado)']);
+    $det[] = verificarOx3();
+    $db->prepare('UPDATE audit SET detail=? WHERE id=3')->execute([$d3]);
+    $r6 = $db->query('SELECT prev,hash FROM audit WHERE id=6')->fetch(PDO::FETCH_ASSOC);
+    $db->exec("UPDATE audit SET prev='',hash='' WHERE id=6");
+    $det[] = verificarOx3();
+    $db->prepare('UPDATE audit SET prev=?,hash=? WHERE id=6')->execute([$r6['prev'], $r6['hash']]);
+    $todo = $db->query('SELECT id,prev,hash FROM audit')->fetchAll(PDO::FETCH_ASSOC); $anchor = file_get_contents("$priv/audit.anchor");
+    $db->exec("UPDATE audit SET prev='',hash=''"); unlink("$priv/audit.anchor");
+    $det[] = verificarOx3();
+    $u = $db->prepare('UPDATE audit SET prev=?,hash=? WHERE id=?'); foreach ($todo as $t) $u->execute([$t['prev'], $t['hash'], $t['id']]); file_put_contents("$priv/audit.anchor", $anchor);
+    $vuelve = verificarOx3();
+    if ($restaurarBitacora) $restaurarBitacora();
+    $final = verificarOx3();
+    $ok = count(array_filter($det, fn($l) => !str_contains($l, 'íntegra'))) === 3 && str_contains($vuelve, 'íntegra') && str_contains($final, 'íntegra') && !is_file("$priv/audit.legacy");
+    return [$ok, implode(' | ', $det) . ' · restaurada: ' . $final];
+});
+
 // ===== Al final: deja la IP de pruebas bloqueada por 15 minutos =====
 prueba('PA-28', 'RF-10 · P-03 · OWASP A07', 'Tras 5 intentos fallidos se bloquea el ingreso, aun con la clave correcta', function () {
     for ($i = 0; $i < 5; $i++) ingresar('lector@demo.test', null, 'Clave-Incorrecta-' . $i);

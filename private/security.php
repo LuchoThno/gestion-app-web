@@ -89,10 +89,10 @@ $auditCols=array_column($db->query('PRAGMA table_info(audit)')->fetchAll(PDO::FE
 if(!in_array('ip',$auditCols,true)) $db->exec("ALTER TABLE audit ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
 if(!in_array('prev',$auditCols,true)) $db->exec("ALTER TABLE audit ADD COLUMN prev TEXT NOT NULL DEFAULT ''");
 if(!in_array('hash',$auditCols,true)) {
-    $db->exec("ALTER TABLE audit ADD COLUMN hash TEXT NOT NULL DEFAULT ''");
+    // La columna hash se crea en la misma transacción que el sellado: si algo falla, se revierte todo y se reintenta.
     // Sella el historial existente (desde ahora queda protegido; antes de esta versión no había garantía).
     $db->exec('BEGIN IMMEDIATE');
-    try { $prev=AUDIT_GENESIS; foreach($db->query('SELECT * FROM audit ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $a){ $a['prev']=$prev; $h=auditHash($a); query('UPDATE audit SET prev=?,hash=? WHERE id=?',[$prev,$h,$a['id']]); $prev=$h; $lastId=(int)$a['id']; }
+    try { if(!in_array('hash',array_column($db->query('PRAGMA table_info(audit)')->fetchAll(PDO::FETCH_ASSOC),'name'),true)){ $db->exec("ALTER TABLE audit ADD COLUMN hash TEXT NOT NULL DEFAULT ''"); $prev=AUDIT_GENESIS; foreach($db->query('SELECT * FROM audit ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $a){ $a['prev']=$prev; $h=auditHash($a); query('UPDATE audit SET prev=?,hash=? WHERE id=?',[$prev,$h,$a['id']]); $prev=$h; $lastId=(int)$a['id']; } }
         $db->exec('COMMIT'); if(isset($lastId)) auditAnchor($lastId,$prev); }
     catch(Throwable $ex){ $db->exec('ROLLBACK'); throw $ex; }
 }
@@ -113,24 +113,47 @@ function audit(string $action, string $detail=''): void {
     } catch(Throwable $ex) { if($own) $db->exec('ROLLBACK'); throw $ex; }
     auditAnchor($a['id'],$a['hash']);
 }
-/** Recorre la bitácora completa. Devuelve ['ok'=>bool,'total'=>n,'first_bad'=>id|null,'problem'=>texto]. */
+/**
+ * Tramo histórico sin sello (H-13): en una instalación anterior al 21-10-2026 el sellado inicial falló y los primeros
+ * registros quedaron sin prev ni hash. Se aceptan solo si forman un bloque contiguo desde el #1. La primera vez que se ve
+ * el bloque se fija en audit.legacy (último id y SHA-256 de su contenido); desde entonces, cambiar su tamaño o su contenido,
+ * o vaciar los sellos de un registro posterior, se informa como alteración. Su contenido anterior a esa fijación no es verificable.
+ */
+function auditLegacyRow(array $a): string { return implode("\x1f",[(string)$a['id'],(string)($a['actor']??''),(string)$a['action'],(string)$a['detail'],(string)$a['created'],(string)($a['ip']??'')])."\x1e"; }
+function auditLegacyPin(): ?array {
+    $f=dataDir().'/audit.legacy'; if(!is_file($f)) return null;
+    $p=explode(' ',trim((string)file_get_contents($f))); return count($p)===2 && ctype_digit($p[0]) ? ['until'=>(int)$p[0],'sha'=>$p[1]] : ['until'=>-1,'sha'=>''];
+}
+/** Recorre la bitácora completa. Devuelve ['ok'=>bool,'total'=>n sellados,'legacy'=>n sin sello,'first_bad'=>id|null,'problem'=>texto]. */
 function auditVerify(): array {
-    $prev=AUDIT_GENESIS; $n=0; $lastId=0; $lastHash='';
+    $prev=AUDIT_GENESIS; $n=0; $lastId=0; $lastHash=''; $legacy=0; $lctx=hash_init('sha256');
+    $pin=auditLegacyPin();
+    if($pin!==null && $pin['until']<0) return ['ok'=>false,'total'=>0,'legacy'=>0,'first_bad'=>1,'problem'=>'El archivo audit.legacy está dañado: no se puede comprobar el tramo histórico sin sello.'];
     $st=query('SELECT * FROM audit ORDER BY id');
     while($a=$st->fetch(PDO::FETCH_ASSOC)){
         $n++;
-        if($a['prev']!==$prev) return ['ok'=>false,'total'=>$n,'first_bad'=>(int)$a['id'],'problem'=>'El registro #'.$a['id'].' no enlaza con el anterior: se borró o intercaló un registro antes de él.'];
-        if(!hash_equals(auditHash($a),(string)$a['hash'])) return ['ok'=>false,'total'=>$n,'first_bad'=>(int)$a['id'],'problem'=>'El registro #'.$a['id'].' fue modificado después de registrarse.'];
+        if($n===$legacy+1 && (int)$a['id']===$legacy+1 && $a['prev']==='' && $a['hash']==='' && ($pin===null || (int)$a['id']<=$pin['until'])){
+            $legacy++; hash_update($lctx,auditLegacyRow($a)); $prev=''; $lastId=(int)$a['id']; continue;
+        }
+        if($a['prev']!==$prev) return ['ok'=>false,'total'=>$n-$legacy,'legacy'=>$legacy,'first_bad'=>(int)$a['id'],'problem'=>'El registro #'.$a['id'].' no enlaza con el anterior: se borró o intercaló un registro antes de él.'];
+        if(!hash_equals(auditHash($a),(string)$a['hash'])) return ['ok'=>false,'total'=>$n-$legacy,'legacy'=>$legacy,'first_bad'=>(int)$a['id'],'problem'=>'El registro #'.$a['id'].' fue modificado después de registrarse.'];
         $prev=$a['hash']; $lastId=(int)$a['id']; $lastHash=$a['hash'];
+    }
+    $lsha=hash_final($lctx);
+    if($pin!==null){
+        if($legacy!==$pin['until']) return ['ok'=>false,'total'=>$n-$legacy,'legacy'=>$legacy,'first_bad'=>min($legacy,$pin['until'])+1,'problem'=>'El tramo histórico sin sello tenía '.$pin['until'].' registros y ahora tiene '.$legacy.'.'];
+        if(!hash_equals($pin['sha'],$lsha)) return ['ok'=>false,'total'=>$n-$legacy,'legacy'=>$legacy,'first_bad'=>1,'problem'=>'Cambió algún registro del tramo histórico sin sello (#1 a #'.$legacy.') desde que se fijó.'];
+    } elseif($legacy>0) {
+        @file_put_contents(dataDir().'/audit.legacy',$legacy.' '.$lsha,LOCK_EX); safeCall('chmod',dataDir().'/audit.legacy',0600);
     }
     $anchor=is_file(dataDir().'/audit.anchor')?explode(' ',trim((string)file_get_contents(dataDir().'/audit.anchor'))):[];
     if(count($anchor)===2){
         [$aid,$ah]=[(int)$anchor[0],$anchor[1]];
-        if($aid>$lastId) return ['ok'=>false,'total'=>$n,'first_bad'=>$lastId+1,'problem'=>'Faltan los registros finales: la bitácora llegaba al #'.$aid.' y ahora termina en el #'.$lastId.'.'];
+        if($aid>$lastId) return ['ok'=>false,'total'=>$n-$legacy,'legacy'=>$legacy,'first_bad'=>$lastId+1,'problem'=>'Faltan los registros finales: la bitácora llegaba al #'.$aid.' y ahora termina en el #'.$lastId.'.'];
         $h=query('SELECT hash FROM audit WHERE id=?',[$aid])->fetchColumn();
-        if($h===false || !hash_equals((string)$h,$ah)) return ['ok'=>false,'total'=>$n,'first_bad'=>$aid,'problem'=>'El registro #'.$aid.' no coincide con el último eslabón guardado fuera de la base.'];
+        if($h===false || !hash_equals((string)$h,$ah)) return ['ok'=>false,'total'=>$n-$legacy,'legacy'=>$legacy,'first_bad'=>$aid,'problem'=>'El registro #'.$aid.' no coincide con el último eslabón guardado fuera de la base.'];
     }
-    return ['ok'=>true,'total'=>$n,'first_bad'=>null,'problem'=>'','last_id'=>$lastId,'last_hash'=>$lastHash];
+    return ['ok'=>true,'total'=>$n-$legacy,'legacy'=>$legacy,'first_bad'=>null,'problem'=>'','last_id'=>$lastId,'last_hash'=>$lastHash];
 }
 
 /** PHP2Shell (CVE-2026-109618 y CVE-2026-109619, 21-10-2026): compara la versión de PHP del hosting con la primera corregida de su rama.

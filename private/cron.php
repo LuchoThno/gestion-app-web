@@ -28,7 +28,7 @@ if($cmd==='respaldo') {
 foreach(empresas() as $k=>$em) {
     try {
         if(!$useEmpresa($k)) { $out('['.$em['corto'].'] Sin datos todavía.'); continue; }
-        if($cmd==='verificar') { $v=auditVerify(); $out('['.$em['corto'].'] Bitácora: '.($v['ok']?'íntegra, '.$v['total'].' registros':$v['problem'])); }
+        if($cmd==='verificar') { $v=auditVerify(); $out('['.$em['corto'].'] Bitácora: '.($v['ok']?'íntegra, '.$v['total'].' registros'.(!empty($v['legacy'])?' sellados y '.$v['legacy'].' históricos sin sello':''):$v['problem'])); }
         else foreach(dailyTasks() ?: ['Sin tareas pendientes.'] as $m) $out('['.$em['corto'].'] '.$m);
     } catch(Throwable $ex) { $out('['.$em['corto'].'] Error: '.$ex->getMessage()); $fail=true; }
 }
