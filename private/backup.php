@@ -1,6 +1,6 @@
 <?php
 if(!function_exists('safeCall')){ function safeCall(string $fn, mixed ...$args): mixed { return function_exists($fn) ? @$fn(...$args) : null; } } // respaldo.php lo usa sin app.php
-// Respaldos cifrados: bases SQLite de todas las empresas (copia consistente), documentos, comprobantes, app.key, audit.anchor y config.php
+// Respaldos cifrados: bases SQLite de todas las empresas (copia consistente), documentos, comprobantes, app.key, audit.anchor, audit.legacy y config.php
 // en un ZIP cifrado con XChaCha20-Poly1305 (libsodium, secretstream) y una clave derivada con Argon2id de backup_key.
 // Este archivo solo define funciones: respaldo.php lo usa para descifrar o restaurar en cualquier computador con PHP.
 
@@ -125,11 +125,12 @@ function backupCreate(string $kind='manual'): array {
             $p=null;
             $z->addFile($snap,$pt['zip'].'gestion.sqlite');
             if(is_file($pt['dir'].'/audit.anchor')) $z->addFile($pt['dir'].'/audit.anchor',$pt['zip'].'audit.anchor');
+            if(is_file($pt['dir'].'/audit.legacy')) $z->addFile($pt['dir'].'/audit.legacy',$pt['zip'].'audit.legacy');
             foreach(glob($pt['dir'].'/uploads/*')?:[] as $f){ if(!is_file($f)) continue; $n=$pt['zip'].'uploads/'.basename($f); $z->addFile($f,$n); $z->setCompressionName($n,ZipArchive::CM_STORE); $docs++; }
         }
         foreach(['app.key','config.php'] as $f) if(is_file(__DIR__.'/'.$f)) $z->addFile(__DIR__.'/'.$f,$f);
         $z->addFromString('manifest.json',json_encode(['app'=>'OX3 Gestión','created'=>gmdate('c'),'kind'=>$kind,'documentos'=>$docs,'empresas'=>array_keys($parts),'php'=>PHP_VERSION],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));
-        $z->addFromString('LEEME.txt',"Respaldo de OX3 Gestión (todas las empresas).\nPara restaurar: copia estos archivos dentro de la carpeta private (gestion.sqlite, app.key, audit.anchor, config.php, la carpeta uploads y la carpeta empresas).\nInstrucciones completas en INSTALACION.md, sección Respaldos.\n");
+        $z->addFromString('LEEME.txt',"Respaldo de OX3 Gestión (todas las empresas).\nPara restaurar: copia estos archivos dentro de la carpeta private (gestion.sqlite, app.key, audit.anchor, audit.legacy si existe, config.php, la carpeta uploads y la carpeta empresas).\nInstrucciones completas en INSTALACION.md, sección Respaldos.\n");
         if(!$z->close()) throw new RuntimeException('No se pudo escribir el ZIP del respaldo.');
         foreach($snaps as $f) @unlink($f);
         bakEncryptFile($zip,$final.'.part',(string)$config['backup_key']); @unlink($zip);

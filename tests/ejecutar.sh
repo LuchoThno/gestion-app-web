@@ -16,7 +16,8 @@ while IFS= read -r f; do php -l "$f" >/dev/null || { php -l "$f"; fail=1; }; don
 echo "   sin errores"
 
 echo "== Demostración en $URL"
-PORT="$PORT" ./demo/levantar.sh --reiniciar > /tmp/ox3-demo-$PORT.out 2> /tmp/ox3-demo-$PORT.log &
+# Varios procesos del servidor integrado, para que la prueba de concurrencia (PA-34) envíe peticiones realmente simultáneas.
+PHP_CLI_SERVER_WORKERS="${PHP_CLI_SERVER_WORKERS:-4}" PORT="$PORT" ./demo/levantar.sh --reiniciar > /tmp/ox3-demo-$PORT.out 2> /tmp/ox3-demo-$PORT.log &
 PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do

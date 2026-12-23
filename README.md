@@ -284,7 +284,7 @@ Pruebas manuales sobre la demostración. Cada una indica el rol con que se hace 
 
 ## Pruebas automatizadas
 
-Además de las pruebas manuales, `tests/funcionales.php` ejecuta **28 pruebas automatizadas** de funcionalidad y seguridad sobre la demostración. Comprueban el efecto real en las bases de datos, no solo lo que muestra la pantalla.
+Además de las pruebas manuales, `tests/funcionales.php` ejecuta **36 pruebas automatizadas** de funcionalidad y seguridad sobre la demostración. Comprueban el efecto real en las bases de datos, no solo lo que muestra la pantalla.
 
 ```sh
 ./tests/ejecutar.sh             # revisa la sintaxis, reinicia la demo, ejecuta las pruebas y escribe tests/resultados.md
@@ -302,6 +302,9 @@ PORT=8099 ./tests/ejecutar.sh   # usa otro puerto
 | Recorrido y configuración | PA-22, PA-23 | Todas las pestañas de ambas empresas sin errores; configuración, claves y bases no accesibles por la web. |
 | Bitácora y respaldos | PA-24 a PA-26 | Bitácora íntegra, alteración detectada, respaldo cifrado verificado. |
 | Inyección y bloqueo | PA-27, PA-28 | Texto con HTML/JS escapado; bloqueo tras 5 intentos fallidos. |
+| Correcciones H-01, H-07 y H-08 | PA-29 a PA-33 | Categoría y medio de pago obligatorios; nadie aprueba su propia rendición si hay otro administrador, y el único administrador solo con justificación registrada; acciones no permitidas rechazadas y registradas en la bitácora. |
+| Concurrencia | PA-34 | Ocho rendiciones creadas en paralelo (servidor con 4 procesos) reciben números distintos y sin saltos. |
+| Bitácora con tramo histórico sin sello (H-13) | PA-35, PA-36 | Un tramo inicial sin sello (instalaciones cuyo sellado de 21-10-2026 falló) se acepta solo si es contiguo desde el #1 y queda fijado en `audit.legacy` con su SHA-256; después se detecta editar un histórico, vaciar el sello de un registro posterior o vaciar todo y borrar el ancla. |
 
 Se ejecutan en cada cambio con **GitHub Actions** en PHP 8.1 y 8.3 (`.github/workflows/pruebas.yml`), que guarda el informe como artefacto. El último informe está en [tests/resultados.md](tests/resultados.md) y la revisión de seguridad que se apoya en ellas, en [OWASP.md](OWASP.md).
 

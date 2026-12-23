@@ -25,7 +25,7 @@ Revisión de seguridad de la plataforma frente al **OWASP Top 10:2025**, con una
 | A06 | Diseño inseguro | A04 | 🟡 Cubierto, con observaciones | PA-15 a PA-20 |
 | A07 | Fallas de autenticación | A07 | ✅ Cubierto, con observaciones | PA-02 a PA-04, PA-28 |
 | A08 | Fallas de integridad de software o datos | A08 | ✅ Cubierto | PA-25, PA-26 |
-| A09 | Fallas de registro y alertas de seguridad | A09 | 🟡 Parcial | PA-24, PA-25 |
+| A09 | Fallas de registro y alertas de seguridad | A09 | 🟡 Parcial | PA-24, PA-25, PA-33 |
 | A10 | Manejo incorrecto de condiciones excepcionales | — (nueva) | ✅ Cubierto | PA-06, PA-19, PA-20 |
 
 ## A01:2025 — Control de acceso roto
@@ -181,7 +181,7 @@ Ninguna observación impide el uso de la plataforma; se proponen como mejoras pr
 | O-03 | A06 | Un administrador puede aprobar una rendición que él mismo creó, porque solo se exige el rol. | Impedir la autoaprobación cuando haya más de un administrador o, si hay uno solo, marcarla como "autoaprobada" en la bitácora y en el dashboard. | Media |
 | O-04 | A07 | No se comprueba si la contraseña elegida aparece en filtraciones conocidas. | Rechazar contraseñas de una lista local de contraseñas comunes (sin enviar datos a terceros). | Baja |
 | O-05 | A07 | El bloqueo por IP puede afectar a todos los usuarios de una oficina que salen a internet por la misma IP. | Mantener el bloqueo por cuenta y, para la IP, usar un umbral más alto o activar Turnstile. | Baja |
-| O-06 | A09 | Los intentos de ingreso fallidos solo se registran al quinto, y los accesos denegados por rol o por empresa no se registran. La única alerta automática al administrador es la de bitácora alterada. | Registrar los intentos denegados y avisar al administrador ante patrones anómalos (por ejemplo, varios bloqueos en una hora). | Media |
+| O-06 | A09 | Los intentos de ingreso fallidos solo se registran al quinto, y los accesos denegados por rol o por empresa no se registran. La única alerta automática al administrador es la de bitácora alterada. | Registrar los intentos denegados y avisar al administrador ante patrones anómalos (por ejemplo, varios bloqueos en una hora). | Media **Avance 22-12-2026:** los accesos denegados por rol se registran en la bitácora como «Acción denegada» (PA-33); falta la alerta al administrador. |
 | O-07 | General | La bitácora, su ancla y la clave HMAC están en el mismo servidor: quien controle el servidor podría reescribir la cadena completa. | Enviar periódicamente el último eslabón a un lugar externo (por ejemplo, por correo al administrador), como advierte `TECNICO.md` (la bitácora detecta inconsistencias, pero no sustituye un registro externo independiente). | Baja |
 
 ## Cómo repetir esta revisión
