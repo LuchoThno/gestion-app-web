@@ -172,8 +172,7 @@ function pendingItems(array $u): array {
         $b=backupStatus();
         if($b['enabled'] && ($b['last']===null || time()-$b['last']['time']>48*3600)) $out[]=['kind'=>'seguridad','title'=>$b['last']?'El último respaldo tiene más de 2 días':'Aún no hay respaldos','detail'=>'Crea un respaldo cifrado y descárgalo a un lugar seguro.','link'=>['tab'=>'security'],'since'=>null];
         elseif(!$b['enabled']) $out[]=['kind'=>'seguridad','title'=>'Respaldos cifrados sin configurar','detail'=>'Define backup_key en config.php para activarlos.','link'=>['tab'=>'security'],'since'=>null];
-        if(stateGet('audit_broken')!=='' && auditVerify()['ok']) stateSet('audit_broken',''); // la alerta guardada se vuelve a verificar
-        if(stateGet('audit_broken')!=='') $out[]=['kind'=>'seguridad','title'=>'La bitácora presenta alteraciones','detail'=>stateGet('audit_broken'),'link'=>['tab'=>'security'],'since'=>null];
+        if(stateGet('audit_broken')!=='' && auditVerify()['ok']) stateSet('audit_broken',''); if(stateGet('audit_broken')!=='') $out[]=['kind'=>'seguridad','title'=>'La bitácora presenta alteraciones','detail'=>stateGet('audit_broken'),'link'=>['tab'=>'security'],'since'=>null];
         if(mailMode()!=='' && ($nf=(int)query('SELECT COUNT(*) FROM mail_outbox WHERE sent IS NULL AND attempts>=5')->fetchColumn())>0) $out[]=['kind'=>'seguridad','title'=>$nf.' correo'.($nf===1?'':'s').' sin enviar','detail'=>'Revisa la configuración SMTP en Seguridad.','link'=>['tab'=>'security'],'since'=>null];
     }
     return $out;
